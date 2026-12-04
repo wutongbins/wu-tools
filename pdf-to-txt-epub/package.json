@@ -1,0 +1,1 @@
+{"dependencies":{"@napi-rs/canvas":"^1.2.1","pdf-parse":"^2.4.5","tesseract.js":"^7.0.0"},"description":"PDF 转 TXT / EPUB 小工具：网页上传，逐页转换（文字层提取 + 扫描页 OCR），逐页缓存可断点续转，EPUB 自动分章建目录，下载即删","engines":{"node":">=18"},"license":"MIT","name":"pdf-to-txt-epub","scripts":{"start":"node pdf.mjs"},"type":"module","version":"8.2.0"}
