@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Parallel 查询台</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body { font-family: -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif; margin: 0; background: #f6f7f9; color: #1a1a1a; display: flex; flex-direction: column; }
+  header { background: #fff; border-bottom: 1px solid #e3e6ea; padding: 10px 16px; }
+  .hbar { max-width: 880px; margin: 0 auto; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .hbar .title { font-size: 17px; font-weight: 700; margin-right: auto; }
+  .hbar input[type=password] { border: 1px solid #ccd1d6; border-radius: 8px; padding: 7px 10px; font-size: 13px; width: 170px; }
+  .hbar button { background: #eef1f4; color: #333; border: 0; border-radius: 8px; padding: 7px 12px; font-size: 13px; cursor: pointer; }
+  .hbar .pwst { font-size: 12px; color: #888; }
+  #stream { flex: 1; overflow-y: auto; padding: 20px 16px 12px; }
+  .col { max-width: 880px; margin: 0 auto; }
+  .empty { color: #999; text-align: center; margin-top: 60px; font-size: 14px; line-height: 1.9; }
+  .msg-user { display: flex; justify-content: flex-end; margin: 14px 0 8px; }
+  .bubble { background: #1668dc; color: #fff; border-radius: 14px 14px 4px 14px; padding: 10px 14px; max-width: 85%; font-size: 14px; white-space: pre-wrap; word-break: break-word; }
+  .bubble .tag { display: inline-block; font-size: 11px; background: rgba(255,255,255,.25); border-radius: 6px; padding: 1px 7px; margin-right: 8px; vertical-align: 1px; }
+  .msg-bot { background: #fff; border: 1px solid #e3e6ea; border-radius: 4px 14px 14px 14px; padding: 12px 16px; margin-bottom: 8px; }
+  .loading { color: #888; font-size: 14px; }
+  .err { color: #c0392b; font-size: 14px; }
+  .result { border-top: 1px solid #eee; padding: 10px 0; }
+  .result:first-child { border-top: 0; padding-top: 2px; }
+  .result .t { font-weight: 600; font-size: 14px; }
+  .result .u { font-size: 12px; color: #1668dc; word-break: break-all; }
+  .result .e { font-size: 13px; color: #333; margin-top: 5px; white-space: pre-wrap; word-break: break-word; }
+  pre.raw { white-space: pre-wrap; word-break: break-word; font-size: 12px; background: #fafafa; border: 1px solid #eee; border-radius: 8px; padding: 10px; max-height: 420px; overflow: auto; }
+  .prob { font-size: 26px; font-weight: 700; color: #1668dc; margin: 4px 0; }
+  .prob small { font-size: 13px; color: #666; font-weight: 400; }
+  .imgs { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+  .imgs a { display: block; border: 1px solid #eee; border-radius: 8px; overflow: hidden; background: #fafafa; }
+  .imgs img { width: 100%; height: 130px; object-fit: cover; display: block; }
+  footer { background: #f6f7f9; padding: 10px 16px 16px; }
+  .composer { max-width: 880px; margin: 0 auto; background: #fff; border: 1px solid #d8dce1; border-radius: 16px; padding: 10px 12px; box-shadow: 0 2px 10px rgba(0,0,0,.05); }
+  .composer textarea { width: 100%; border: 0; outline: none; resize: none; font-size: 15px; font-family: inherit; min-height: 48px; max-height: 140px; }
+  .crow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
+  .chip { border: 1px solid #ccd1d6; background: #fff; color: #444; border-radius: 999px; padding: 6px 14px; font-size: 13px; cursor: pointer; }
+  .chip.active { background: #1668dc; border-color: #1668dc; color: #fff; }
+  #btnSend { margin-left: auto; background: #1668dc; color: #fff; border: 0; border-radius: 999px; padding: 8px 22px; font-size: 14px; cursor: pointer; }
+  #btnSend:disabled { background: #9db9dd; cursor: wait; }
+  .hint { max-width: 880px; margin: 6px auto 0; font-size: 12px; color: #999; text-align: center; }
+</style>
+</head>
+<body>
+<header>
+  <div class="hbar">
+    <div class="title">Parallel 查询台</div>
+    <input type="password" id="pw" placeholder="访问密码">
+    <button id="btnPw">保存密码</button>
+    <span class="pwst" id="stPw"></span>
+  </div>
+</header>
+
+<div id="stream">
+  <div class="col" id="col">
+    <div class="empty" id="emptyHint">在下面输入你想查的内容<br>选好搜索类型，点发送就行</div>
+  </div>
+</div>
+
+<footer>
+  <div class="composer">
+    <textarea id="input" rows="2" placeholder="输入你想查的问题…"></textarea>
+    <div class="crow">
+      <button class="chip active" data-type="search">联网搜索</button>
+      <button class="chip" data-type="fetch">读网页</button>
+      <button class="chip" data-type="img">搜图</button>
+      <button class="chip" data-type="decide">概率判断</button>
+      <button id="btnSend">发送</button>
+    </div>
+  </div>
+  <div class="hint">Enter 发送，Shift+Enter 换行。数据来自 Parallel 免费接口，免 Key，有速率限制。</div>
+</footer>
+
+<script>
+var TYPE_LABEL = { search: "联网搜索", fetch: "读网页", img: "搜图", decide: "概率判断" };
+var PLACEHOLDER = {
+  search: "输入你想查的问题，例如：Node.js 24 最新版本是多少？",
+  fetch: "粘贴要读的网址，一行一个（支持 PDF，最多 20 个）",
+  img: "输入图片关键词，例如：深圳夜景",
+  decide: "输入一个判断题，例如：苹果会在 2027 年推出折叠屏 iPhone 吗？"
+};
+var curType = "search";
+var input = document.getElementById("input");
+var stream = document.getElementById("stream");
+var col = document.getElementById("col");
+
+function pw() { return localStorage.getItem("parallel_pw") || ""; }
+var pwInput = document.getElementById("pw");
+pwInput.value = pw();
+document.getElementById("btnPw").addEventListener("click", function () {
+  localStorage.setItem("parallel_pw", pwInput.value.trim());
+  document.getElementById("stPw").textContent = "已保存";
+  setTimeout(function () { document.getElementById("stPw").textContent = ""; }, 2000);
+});
+
+document.querySelectorAll(".chip").forEach(function (chip) {
+  chip.addEventListener("click", function () {
+    document.querySelectorAll(".chip").forEach(function (c) { c.classList.remove("active"); });
+    chip.classList.add("active");
+    curType = chip.getAttribute("data-type");
+    input.placeholder = PLACEHOLDER[curType];
+    input.focus();
+  });
+});
+
+async function api(path, body) {
+  const res = await fetch(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-Access-Password": pw() },
+    body: JSON.stringify(body)
+  });
+  const data = await res.json().catch(function () { return { error: "响应不是 JSON" }; });
+  if (!res.ok) throw new Error(data.error || ("HTTP " + res.status));
+  return data;
+}
+
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+
+function scrollBottom() { stream.scrollTop = stream.scrollHeight; }
+
+function renderList(box, data) {
+  if (data.raw) { box.appendChild(el("pre", "raw", data.raw)); return; }
+  const results = data.results || [];
+  if (!results.length) { box.appendChild(el("div", "e", "（没有结果）")); return; }
+  results.forEach(function (r, i) {
+    const d = el("div", "result");
+    d.appendChild(el("div", "t", (i + 1) + ". " + (r.title || "(无标题)")));
+    d.appendChild(el("div", "u", r.url || ""));
+    (r.excerpts || []).forEach(function (ex) {
+      d.appendChild(el("div", "e", ex.length > 900 ? ex.slice(0, 900) + "…" : ex));
+    });
+    if (r.full_content) d.appendChild(el("div", "e", r.full_content));
+    box.appendChild(d);
+  });
+}
+
+function renderImg(box, data) {
+  const grid = el("div", "imgs");
+  let n = 0;
+  (data.results || []).forEach(function (r) {
+    const u = typeof r === "string" ? r : (r.image_url || r.url || r.src || "");
+    if (!u) return;
+    const a = document.createElement("a");
+    a.href = (r && r.source_page_url) || u;
+    a.target = "_blank"; a.rel = "noopener";
+    const img = document.createElement("img");
+    img.src = u; img.loading = "lazy"; img.alt = (r && r.title) || "";
+    a.appendChild(img);
+    grid.appendChild(a);
+    n++;
+  });
+  if (n) box.appendChild(grid);
+  else box.appendChild(el("pre", "raw", JSON.stringify(data, null, 2).slice(0, 4000)));
+}
+
+function findProb(obj, depth) {
+  if (!obj || typeof obj !== "object" || depth > 6) return null;
+  for (const k in obj) {
+    const v = obj[k];
+    if ((k === "probability" || k === "prob" || k === "noul") && typeof v === "number") return v;
+    const r = findProb(v, depth + 1);
+    if (r !== null) return r;
+  }
+  return null;
+}
+
+function collectCitations(obj, out, depth) {
+  if (!obj || typeof obj !== "object" || depth > 6) return;
+  if (typeof obj.url === "string" && (obj.title || obj.url)) {
+    out.push({ title: obj.title || obj.url, url: obj.url });
+  }
+  for (const k in obj) collectCitations(obj[k], out, depth + 1);
+}
+
+function renderDecide(box, data) {
+  const p = findProb(data, 0);
+  if (p !== null) {
+    const d = el("div", "prob", Math.round(p * 100) + "%");
+    d.appendChild(el("small", "", " 概率（基于实时网络证据）"));
+    box.appendChild(d);
+  }
+  const cites = [];
+  collectCitations(data, cites, 0);
+  const seen = {};
+  cites.filter(function (c) { if (seen[c.url]) return false; seen[c.url] = 1; return true; })
+    .slice(0, 10)
+    .forEach(function (c, i) {
+      const d = el("div", "result");
+      d.appendChild(el("div", "t", (i + 1) + ". " + c.title));
+      d.appendChild(el("div", "u", c.url));
+      box.appendChild(d);
+    });
+  const det = el("details");
+  const sum = el("summary", "", "查看原始结果");
+  det.appendChild(sum);
+  det.appendChild(el("pre", "raw", JSON.stringify(data, null, 2).slice(0, 8000)));
+  box.appendChild(det);
+}
+
+async function send() {
+  const text = input.value.trim();
+  if (!text) return;
+  const hint = document.getElementById("emptyHint");
+  if (hint) hint.remove();
+
+  const uwrap = el("div", "msg-user");
+  const bubble = el("div", "bubble");
+  bubble.appendChild(el("span", "tag", TYPE_LABEL[curType]));
+  bubble.appendChild(document.createTextNode(text));
+  uwrap.appendChild(bubble);
+  col.appendChild(uwrap);
+
+  const bot = el("div", "msg-bot");
+  bot.appendChild(el("div", "loading", "查询中…"));
+  col.appendChild(bot);
+  scrollBottom();
+
+  input.value = "";
+  const btn = document.getElementById("btnSend");
+  btn.disabled = true;
+  try {
+    let data;
+    if (curType === "search") data = await api("/api/search", { objective: text, search_queries: [text] });
+    else if (curType === "fetch") data = await api("/api/fetch", { urls: text.split("\n").map(function (s) { return s.trim(); }).filter(Boolean) });
+    else if (curType === "img") data = await api("/api/img", { objective: text, search_queries: [text] });
+    else data = await api("/api/decide", { statement: text });
+    bot.innerHTML = "";
+    if (curType === "img") renderImg(bot, data);
+    else if (curType === "decide") renderDecide(bot, data);
+    else renderList(bot, data);
+  } catch (e) {
+    bot.innerHTML = "";
+    bot.appendChild(el("div", "err", "出错了：" + e.message));
+  } finally {
+    btn.disabled = false;
+    scrollBottom();
+    input.focus();
+  }
+}
+
+document.getElementById("btnSend").addEventListener("click", send);
+input.addEventListener("keydown", function (e) {
+  if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); }
+});
+</script>
+</body>
+</html>
